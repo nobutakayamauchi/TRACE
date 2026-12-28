@@ -163,3 +163,13 @@ Historical run `0002` remains insufficient for an exact rotation-rate claim beca
 Ultimate Loop canonical method repository:
 
 - https://github.com/nobutakayamauchi/Ultimate-Loop
+
+## Losing access during a job
+
+Use a `FREEZE_RECORD` with no execution, external action or promotion authority and no approval references. The observer projects these fields from a `service-stop-v1` payload.
+
+- `basis` identifies the frozen workload with its lowercase SHA-256.
+- `service` describes access as `UNAVAILABLE`, `RESTRICTED` or `UNKNOWN`.
+- `previous` records the source's account of the original operation. Use `NOT_SENT`, `SENT`, `DONE`, `STOPPED`, `STOPPED_NO_EFFECT`, `UNKNOWN` or `CONFLICT`.
+
+An account suspension can leave an earlier write in flight. Record `RESTRICTED` and `UNKNOWN` together until the original destination and job ledger resolve the write. Retain the immutable reference separately from the unavailable service. A matching digest establishes reconstruction only. Record later corrections separately. Keep account details, message text and credentials out of the envelope.
