@@ -145,6 +145,23 @@ def observe_interop_envelope(envelope: dict[str, Any], *, observer_runtime_ident
                                     "human_actor_established": human_actor is not None})
     elif artifact_type == "RESULT":
         observation_payload["result_status"] = payload.get("status")
+    elif artifact_type == "FREEZE_RECORD" and payload.get("format") == "service-stop-v1":
+        # Only project the two observations and the workload fingerprint.
+        # Being able to reconstruct a freeze does not establish delivery.
+        delivery = payload.get("previous")
+        service = payload.get("service")
+        if (not _valid_sha256(payload.get("basis"))
+                or any(envelope_snapshot["authority"].get(k) is not False
+                       for k in ("execution", "external_action", "promotion"))
+                or envelope_snapshot.get("authorization_refs")
+                or service not in ("UNAVAILABLE", "RESTRICTED", "UNKNOWN")
+                or delivery not in ("NOT_SENT", "STOPPED_NO_EFFECT", "SENT", "DONE",
+                                    "STOPPED", "UNKNOWN", "CONFLICT")):
+            raise ValueError("invalid service stop observation")
+        observation_payload["service_stop"] = {
+            "basis": payload["basis"], "reported_service": service,
+            "reported_previous": delivery, "authority": "NONE",
+        }
     elif artifact_type == "RETRY_REQUEST":
         observation_payload["retry_reason"] = payload.get("reason")
     return {"source_type": "rts_interop_artifact", "actor": human_actor, "source_timestamp": envelope_snapshot["created_at"],

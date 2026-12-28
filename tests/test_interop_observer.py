@@ -36,6 +36,29 @@ def observe(value, *, resolver=None, human_verifier=None):
 
 
 class InteropObserverTests(unittest.TestCase):
+    def test_service_stop_is_not_a_delivery_receipt(self):
+        payload = dict(format="service-stop-v1", basis=TARGET_SHA, service="RESTRICTED",
+                       previous="UNKNOWN", detail="do not copy")
+        source = envelope("FREEZE_RECORD", payload=payload)
+        self.assertEqual(observe(source)["uncertainty"], "UNKNOWN")
+        digest = sha(payload)
+        source["evidence_refs"] = [dict(kind="content_addressed_artifact", ref="sha256:" + digest, digest=digest)]
+        item = observe(source, resolver=lambda _: payload)
+        self.assertEqual(item["uncertainty"], "SUPPORTED")
+        self.assertEqual(item["payload"]["service_stop"], dict(
+            basis=TARGET_SHA, reported_service="RESTRICTED", reported_previous="UNKNOWN", authority="NONE"))
+        self.assertNotIn("do not copy", json.dumps(item))
+
+    def test_invalid_stop_cannot_project_authority_or_a_silent_retry(self):
+        payload = dict(format="service-stop-v1", basis=TARGET_SHA, service="UNAVAILABLE", previous="SENT")
+        source = envelope("FREEZE_RECORD", payload=payload)
+        for changed in (dict(source, authorization_refs=["permit"]),
+                        dict(source, authority=dict(source["authority"], execution=True)),
+                        dict(source, payload=dict(payload, previous="RETRY")),
+                        dict(source, payload=dict(payload, basis="old"))):
+            with self.assertRaises(ValueError):
+                observe(changed)
+
     def test_payload_requires_immutable_digest_bound_ref_and_resolved_hash(self):
         source = envelope()
         digest = sha(source["payload"])
